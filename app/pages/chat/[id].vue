@@ -9,10 +9,12 @@ import {
   Code2,
   Copy,
   Download,
+  Eye,
   FileCode2,
   Folder,
   FolderOpen,
   LoaderCircle,
+  RotateCw,
   Search,
   Square,
   X,
@@ -29,6 +31,13 @@ import type {
   WorkspaceFile,
 } from '#shared/types/project'
 import { useDashboardStore } from '~/stores/dashboard'
+import { renderMarkdown } from '~/utils/markdown'
+import {
+  buildPreviewSrcdoc,
+  detectBuildRequirement,
+  findMarkdownPreviewFiles,
+  findPreviewEntryFile,
+} from '~/utils/preview'
 
 interface TreeNode {
   name: string
@@ -55,6 +64,9 @@ const messages = ref<ChatMessage[]>([])
 const files = ref<WorkspaceFile[]>([])
 const openTabs = ref<string[]>([])
 const activePath = ref('')
+const rightView = ref<'files' | 'preview'>('files')
+const previewKey = ref(0)
+const selectedPreviewMdPath = ref('')
 const fileSearch = ref('')
 const collapsedDirs = ref<Record<string, boolean>>({})
 const expandedSteps = ref<Record<string, boolean>>({})
@@ -89,6 +101,56 @@ const statusTooltip = computed(() => {
   return `当前用量：${usage}`
 })
 const activeFile = computed(() => files.value.find(f => f.path === activePath.value) ?? null)
+const previewHtmlEntry = computed(() => findPreviewEntryFile(files.value))
+const previewMdFiles = computed(() => findMarkdownPreviewFiles(files.value))
+const previewMdEntry = computed(() => {
+  if (!previewMdFiles.value.length) return null
+  if (selectedPreviewMdPath.value) {
+    const picked = previewMdFiles.value.find(f => f.path === selectedPreviewMdPath.value)
+    if (picked) return picked
+  }
+  if (activeFile.value && activeFile.value.path.toLowerCase().endsWith('.md')) {
+    return activeFile.value
+  }
+  return previewMdFiles.value[0] ?? null
+})
+const previewMode = computed<'html' | 'markdown' | null>(() => {
+  if (previewHtmlEntry.value) return 'html'
+  if (previewMdEntry.value) return 'markdown'
+  return null
+})
+const previewTitle = computed(() => {
+  if (previewMode.value === 'html' && previewHtmlEntry.value) {
+    return `预览 ${previewHtmlEntry.value.path}`
+  }
+  if (previewMode.value === 'markdown' && previewMdEntry.value) {
+    return `预览文档 ${previewMdEntry.value.path}`
+  }
+  return '项目中暂无可预览的 HTML 或 Markdown 文件'
+})
+const previewSrcdoc = computed(() =>
+  previewHtmlEntry.value ? buildPreviewSrcdoc(previewHtmlEntry.value, files.value) : '',
+)
+const htmlPreviewWarning = computed(() =>
+  previewHtmlEntry.value ? detectBuildRequirement(previewHtmlEntry.value, files.value) : null,
+)
+
+watch(previewMode, (mode) => {
+  if (!mode && rightView.value === 'preview') {
+    rightView.value = 'files'
+  }
+})
+
+watch(previewMdEntry, (entry) => {
+  if (entry && selectedPreviewMdPath.value !== entry.path) {
+    selectedPreviewMdPath.value = entry.path
+  }
+})
+
+function refreshPreview() {
+  previewKey.value++
+}
+
 const codeLines = computed(() => {
   if (!activeFile.value) return []
   return activeFile.value.content.split('\n')
@@ -150,12 +212,15 @@ function formatBytes(bytes: number) {
   return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB`
 }
 
-function openFile(filePath: string) {
+function openFile(filePath: string, switchToFiles = false) {
   if (!files.value.some(f => f.path === filePath)) return
   if (!openTabs.value.includes(filePath)) {
     openTabs.value.push(filePath)
   }
   activePath.value = filePath
+  if (switchToFiles) {
+    rightView.value = 'files'
+  }
 }
 
 function closeTab(filePath: string) {
@@ -398,10 +463,32 @@ onUnmounted(() => activeController?.abort())
       </div>
 
       <div class="ws-topbar-mid">
-        <span class="ws-view-pill">
-          <Code2 :size="14" />
-          代码
-        </span>
+        <div class="ws-view-switch" role="tablist" aria-label="右侧视图切换">
+          <button
+            type="button"
+            role="tab"
+            class="ws-view-btn"
+            :class="{ active: rightView === 'files' }"
+            :aria-selected="rightView === 'files'"
+            @click="rightView = 'files'"
+          >
+            <Code2 :size="14" />
+            文件
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="ws-view-btn"
+            :class="{ active: rightView === 'preview' }"
+            :aria-selected="rightView === 'preview'"
+            :disabled="!previewMode"
+            :title="previewTitle"
+            @click="previewMode && (rightView = 'preview')"
+          >
+            <Eye :size="14" />
+            预览
+          </button>
+        </div>
       </div>
 
       <div class="ws-topbar-right ws-status-wrap" :title="statusTooltip">
@@ -454,7 +541,7 @@ onUnmounted(() => activeController?.abort())
                       v-if="step.status === 'ok' && files.some(f => f.path === step.path)"
                       type="button"
                       class="ws-step-link"
-                      @click="openFile(step.path)"
+                      @click="openFile(step.path, true)"
                     >
                       {{ step.summary }}
                     </button>
@@ -463,7 +550,7 @@ onUnmounted(() => activeController?.abort())
                 </ul>
               </div>
 
-              <div class="ws-assistant-text">{{ msg.content }}</div>
+              <div class="ws-assistant-text ws-md" v-html="renderMarkdown(msg.content)" />
             </div>
           </template>
 
@@ -485,7 +572,7 @@ onUnmounted(() => activeController?.abort())
               </ul>
             </div>
 
-            <div v-if="streamingText" class="ws-assistant-text">{{ streamingText }}</div>
+            <div v-if="streamingText" class="ws-assistant-text ws-md" v-html="renderMarkdown(streamingText)" />
             <p v-else-if="!streamingSteps.length" class="ws-muted">思考中…</p>
           </div>
         </div>
@@ -528,7 +615,7 @@ onUnmounted(() => activeController?.abort())
         </form>
       </section>
 
-      <section class="ws-code-area">
+      <section v-if="rightView === 'files'" class="ws-code-area">
         <aside class="ws-tree-pane">
           <div class="ws-tree-search">
             <Search :size="14" />
@@ -620,6 +707,52 @@ onUnmounted(() => activeController?.abort())
           </div>
         </div>
       </section>
+
+      <section v-else class="ws-preview-area">
+        <template v-if="previewMode === 'html' && previewHtmlEntry">
+          <div class="ws-preview-bar">
+            <span class="ws-preview-path">{{ previewHtmlEntry.path }}</span>
+            <div class="ws-viewer-actions">
+              <span class="ws-preview-note">静态预览</span>
+              <button type="button" class="ws-action-btn" @click="refreshPreview">
+                <RotateCw :size="13" />
+                <span>刷新</span>
+              </button>
+            </div>
+          </div>
+          <div v-if="htmlPreviewWarning" class="ws-preview-warn" role="status">
+            <AlertCircle :size="14" />
+            <span>{{ htmlPreviewWarning }}</span>
+          </div>
+          <iframe
+            :key="previewKey"
+            :srcdoc="previewSrcdoc"
+            sandbox="allow-scripts allow-forms allow-modals"
+            class="ws-preview-frame"
+            title="项目预览"
+          />
+        </template>
+
+        <template v-else-if="previewMode === 'markdown' && previewMdEntry">
+          <div class="ws-preview-bar">
+            <select
+              v-if="previewMdFiles.length > 1"
+              v-model="selectedPreviewMdPath"
+              class="ws-preview-select"
+              aria-label="选择要预览的 Markdown 文件"
+            >
+              <option v-for="mdFile in previewMdFiles" :key="mdFile.path" :value="mdFile.path">
+                {{ mdFile.path }}
+              </option>
+            </select>
+            <span v-else class="ws-preview-path">{{ previewMdEntry.path }}</span>
+            <span class="ws-preview-note">Markdown 预览</span>
+          </div>
+          <div class="ws-md-preview-scroll">
+            <article class="ws-md-preview ws-md" v-html="renderMarkdown(previewMdEntry.content)" />
+          </div>
+        </template>
+      </section>
     </div>
   </div>
 </template>
@@ -686,15 +819,35 @@ onUnmounted(() => activeController?.abort())
   color: #304ac8;
 }
 
-.ws-view-pill {
+.ws-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: #f2f2ef;
+}
+
+.ws-view-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  border-radius: 8px;
-  background: #f2f2ef;
+  border-radius: 7px;
   font-size: 13px;
+  color: #5e635d;
+}
+
+.ws-view-btn.active {
+  background: #ffffff;
+  color: #20211f;
   font-weight: 500;
+  box-shadow: 0 1px 2px #00000012;
+}
+
+.ws-view-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ws-status-wrap {
@@ -900,10 +1053,114 @@ onUnmounted(() => activeController?.abort())
 }
 
 .ws-assistant-text {
-  white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.65;
   color: #20211f;
+}
+
+.ws-md :deep(*:first-child) {
+  margin-top: 0;
+}
+
+.ws-md :deep(*:last-child) {
+  margin-bottom: 0;
+}
+
+.ws-md :deep(p) {
+  margin: 0.5em 0;
+}
+
+.ws-md :deep(h1),
+.ws-md :deep(h2),
+.ws-md :deep(h3),
+.ws-md :deep(h4) {
+  margin: 0.9em 0 0.4em;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.ws-md :deep(h1) {
+  font-size: 1.2em;
+}
+
+.ws-md :deep(h2) {
+  font-size: 1.1em;
+}
+
+.ws-md :deep(h3),
+.ws-md :deep(h4) {
+  font-size: 1em;
+}
+
+.ws-md :deep(ul),
+.ws-md :deep(ol) {
+  margin: 0.45em 0;
+  padding-left: 1.4em;
+}
+
+.ws-md :deep(li) {
+  margin: 0.2em 0;
+}
+
+.ws-md :deep(code) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #efefeb;
+}
+
+.ws-md :deep(pre) {
+  margin: 0.6em 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #f2f2ef;
+  overflow-x: auto;
+}
+
+.ws-md :deep(pre code) {
+  padding: 0;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.ws-md :deep(blockquote) {
+  margin: 0.5em 0;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid #d5d7d0;
+  color: #555a54;
+}
+
+.ws-md :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.6em 0;
+  font-size: 13px;
+}
+
+.ws-md :deep(th),
+.ws-md :deep(td) {
+  border: 1px solid #e2e3de;
+  padding: 5px 8px;
+  text-align: left;
+}
+
+.ws-md :deep(th) {
+  background: #f5f5f2;
+  font-weight: 600;
+}
+
+.ws-md :deep(a) {
+  color: #304ac8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ws-md :deep(hr) {
+  border: 0;
+  border-top: 1px solid #e6e6e2;
+  margin: 0.8em 0;
 }
 
 .ws-muted {
@@ -1207,6 +1464,80 @@ onUnmounted(() => activeController?.abort())
   font-size: 13px;
 }
 
+.ws-preview-area {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #ffffff;
+}
+
+.ws-preview-bar {
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid #e6e6e2;
+  background: #fafaf9;
+}
+
+.ws-preview-path {
+  font-size: 13px;
+  color: #3f433e;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.ws-preview-note {
+  font-size: 12px;
+  color: #777b75;
+}
+
+.ws-preview-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #ffffff;
+}
+
+.ws-preview-warn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  background: #fffbeb;
+  border-bottom: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ws-preview-select {
+  padding: 3px 8px;
+  border: 1px solid #e2e3de;
+  border-radius: 7px;
+  background: #ffffff;
+  font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #20211f;
+}
+
+.ws-md-preview-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px clamp(20px, 4vw, 48px) 48px;
+}
+
+.ws-md-preview {
+  max-width: 780px;
+  margin: 0 auto;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: #20211f;
+}
+
 .ok {
   color: #1f9d55;
   flex-shrink: 0;
@@ -1240,10 +1571,6 @@ onUnmounted(() => activeController?.abort())
 
   .ws-code-area {
     grid-template-columns: 180px minmax(0, 1fr);
-  }
-
-  .ws-topbar-mid {
-    display: none;
   }
 }
 
