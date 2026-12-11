@@ -71,8 +71,33 @@ export const useDashboardStore = defineStore('dashboard', () => {
       // Keep local list if server is temporarily unavailable
     }
   }
+  async function renameProject(id: string, title: string) {
+    const trimmed = title.trim().slice(0, 120)
+    if (!trimmed) return false
+    await $fetch(`/api/chat/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { title: trimmed },
+    })
+    const now = new Date().toISOString()
+    return update((next) => {
+      const target = next.projects.find(p => p.id === id)
+      if (target) {
+        target.title = trimmed
+        target.updatedAt = now
+      }
+      next.projects.sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt))
+    })
+  }
+  async function deleteProject(id: string) {
+    await $fetch(`/api/chat/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    })
+    return update((next) => {
+      next.projects = next.projects.filter(p => p.id !== id)
+    })
+  }
   function findProject(id: string) {
     return data.value.projects.find(p => p.id === id) ?? null
   }
-  return { data, error, load, create, findProject, syncFromServer, update }
+  return { data, error, load, create, findProject, syncFromServer, renameProject, deleteProject, update }
 })

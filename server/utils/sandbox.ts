@@ -281,6 +281,26 @@ export async function saveProjectMessages(id: string, messages: ChatMessage[], b
   await touchProjectMeta(id, baseDir)
 }
 
+export async function renameProject(id: string, title: string, baseDir?: string): Promise<ProjectMeta | null> {
+  const trimmed = title.trim().slice(0, 120)
+  if (!trimmed) {
+    throw new SandboxError('项目名称不能为空')
+  }
+  const { metaPath } = getProjectPaths(id, baseDir)
+  const meta = await readJsonFile<ProjectMeta>(metaPath)
+  if (!meta) return null
+  meta.title = trimmed
+  meta.updatedAt = new Date().toISOString()
+  await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf8')
+  return meta
+}
+
+export async function deleteProject(id: string, baseDir?: string) {
+  const { projectDir } = getProjectPaths(id, baseDir)
+  await fs.rm(projectDir, { recursive: true, force: true })
+  return { ok: true }
+}
+
 export async function listProjects(baseDir?: string): Promise<ProjectMeta[]> {
   const root = getProjectsRoot(baseDir)
   let entries
