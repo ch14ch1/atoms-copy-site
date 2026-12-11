@@ -1,0 +1,8 @@
+node_modules/
+.nuxt/
+.output/
+.data/
+.idea/
+.env
+.env.local
+.DS_Store
