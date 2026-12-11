@@ -1,0 +1,12 @@
+services:
+  atoms-copy:
+    image: atoms-copy:latest
+    container_name: atoms-copy
+    restart: unless-stopped
+    ports:
+      # 如不用 Nginx 反代、需要直接公网访问，改为 "3100:3100"
+      - "127.0.0.1:3100:3100"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/.data
