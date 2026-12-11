@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Check, Home, LayoutGrid, Pencil, Trash2, X } from 'lucide-vue-next'
+import { WORKSPACE_CONFIG } from '#shared/config/workspace'
 import type { UploadedTextFile } from '~/components/DashboardComposer.vue'
 import { discovered, templates } from '~/data/dashboard'
 import { useDashboardStore, type Mode } from '~/stores/dashboard'
@@ -88,6 +89,11 @@ async function submit(files: UploadedTextFile[] = []) {
   const trimmed = prompt.value.trim()
   const text = trimmed || (files.length ? `请阅读我上传的文件：${files.map(f => f.path).join('、')}` : '')
   if (!text || submitting.value) return
+
+  if (store.data.projects.length >= WORKSPACE_CONFIG.maxProjects) {
+    submitError.value = `项目数量已达上限（最多 ${WORKSPACE_CONFIG.maxProjects} 个），请先删除不需要的项目。`
+    return
+  }
 
   submitting.value = true
   submitError.value = ''

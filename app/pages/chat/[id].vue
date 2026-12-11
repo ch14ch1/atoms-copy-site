@@ -330,7 +330,14 @@ async function sendMessage(overrideText?: string) {
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '')
-      throw new Error(errText || `请求失败 (${response.status})`)
+      let parsedMsg = errText
+      try {
+        const parsed = JSON.parse(errText) as { statusMessage?: string; message?: string }
+        parsedMsg = parsed.statusMessage || parsed.message || errText
+      } catch {
+        // Keep raw response text
+      }
+      throw new Error(parsedMsg || `请求失败 (${response.status})`)
     }
     if (!response.body) {
       throw new Error('服务端未返回流式响应')

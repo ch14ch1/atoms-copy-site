@@ -1,4 +1,8 @@
 export const WORKSPACE_CONFIG = {
+  /** 服务端允许的最大项目总数（策略 A：达到上限后拒绝新建） */
+  maxProjects: 30,
+  /** 单项目允许保存的最大对话消息条数 */
+  maxMessagesPerProject: 100,
   /** 单项目允许的最大文件数 */
   maxFiles: 20,
   /** 单个文件最大字节数（512 KB） */

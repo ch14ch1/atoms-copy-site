@@ -4,6 +4,8 @@ import { WORKSPACE_CONFIG } from '#shared/config/workspace'
 import type { ChatMessage, ProjectMeta, ProjectMode, ProjectSnapshot, WorkspaceFile } from '#shared/types/project'
 
 export const SANDBOX_LIMITS = {
+  maxProjects: WORKSPACE_CONFIG.maxProjects,
+  maxMessagesPerProject: WORKSPACE_CONFIG.maxMessagesPerProject,
   maxFiles: WORKSPACE_CONFIG.maxFiles,
   maxFileBytes: WORKSPACE_CONFIG.maxFileBytes,
   maxTotalBytes: WORKSPACE_CONFIG.maxTotalBytes,
@@ -131,12 +133,11 @@ export async function ensureProject(
   defaults?: { title?: string; mode?: ProjectMode },
   baseDir?: string,
 ): Promise<ProjectMeta> {
-  const { projectDir, metaPath, workspaceDir } = getProjectPaths(id, baseDir)
-  await fs.mkdir(workspaceDir, { recursive: true })
-
+  const { metaPath, workspaceDir } = getProjectPaths(id, baseDir)
   const existing = await readJsonFile<ProjectMeta>(metaPath)
   const now = new Date().toISOString()
   if (existing) {
+    await fs.mkdir(workspaceDir, { recursive: true })
     let changed = false
     if (defaults?.title && (!existing.title || existing.title === '未命名项目')) {
       existing.title = defaults.title.slice(0, 120)
@@ -153,7 +154,12 @@ export async function ensureProject(
     return existing
   }
 
-  await fs.mkdir(projectDir, { recursive: true })
+  const existingProjects = await listProjects(baseDir)
+  if (existingProjects.length >= SANDBOX_LIMITS.maxProjects) {
+    throw new SandboxError(`项目数量已达上限（最多 ${SANDBOX_LIMITS.maxProjects} 个），请先在工作台删除不需要的项目。`)
+  }
+
+  await fs.mkdir(workspaceDir, { recursive: true })
   const meta: ProjectMeta = {
     id,
     title: (defaults?.title || '未命名项目').slice(0, 120),

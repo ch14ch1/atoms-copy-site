@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import type { ChatMessage, ChatSseEvent, ProjectMode } from '#shared/types/project'
 import { runProjectAgent } from '../../utils/agent'
 import {
+  SANDBOX_LIMITS,
   SandboxError,
   ensureProject,
   loadProjectMessages,
@@ -41,6 +42,12 @@ export default defineEventHandler(async (event) => {
   }
 
   const history = await loadProjectMessages(id)
+  if (history.length >= SANDBOX_LIMITS.maxMessagesPerProject) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: `当前项目对话记录已达上限（最多 ${SANDBOX_LIMITS.maxMessagesPerProject} 条），请新建项目继续。`,
+    })
+  }
   const userMessage: ChatMessage = {
     id: crypto.randomUUID(),
     role: 'user',
