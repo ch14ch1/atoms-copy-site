@@ -181,7 +181,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', outside))
                 @click="mode = m; closeMode()"
               >
                 <span>
-                  {{ m }} <b v-if="m === '计划'">新增</b>
+                  {{ m }}
                   <small>{{ m === '构建' ? '通用构建模式' : 'Mike 规划并分配构建任务' }}</small>
                 </span>
                 <Check v-if="mode === m" />

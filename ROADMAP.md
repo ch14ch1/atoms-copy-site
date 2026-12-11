@@ -28,4 +28,5 @@
 - `maxDepth`：默认 `4`，允许的最大目录嵌套深度。
 - `warnThreshold`：默认 `0.8`（80%），文件数或总大小达到该比例时，工作页右上角状态灯变橙并浮出上限提示。
 - `maxAgentSteps`：默认 `6`，单次提问允许的最大工具调用轮数。
-- `allowedExtensions`：默认 `.md`、`.txt`、`.html`、`.css`、`.js`、`.ts`、`.vue`、`.tsx`、`.jsx`、`.json`，允许读写与上传的纯文本文件后缀白名单。
+- `allowedExtensions`：默认 `.md`、`.txt`、`.html`、`.css`、`.js`、`.ts`、`.vue`、`.tsx`、`.jsx`、`.json`、`.py`，允许读写与上传的纯文本文件后缀白名单。
+- `WORKSPACE_PROMPTS`：按「构建」「计划」分开存储模式提示词；计划模式默认先讨论方案并可写入 `.md` 方案文档，用户确认开始开发后直接编码，具体单一编码需求也可直接输出代码文件。

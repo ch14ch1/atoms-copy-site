@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { WORKSPACE_CONFIG } from '#shared/config/workspace'
+import { WORKSPACE_CONFIG, WORKSPACE_PROMPTS } from '#shared/config/workspace'
 import type { AgentStep, ChatMessage, ProjectMode, WorkspaceFile } from '#shared/types/project'
 import {
   SANDBOX_LIMITS,
@@ -90,12 +90,11 @@ function buildSystemPrompt(mode: ProjectMode, files: WorkspaceFile[]) {
     : '（当前为空目录）'
 
   const allowedExt = Array.from(SANDBOX_LIMITS.allowedExtensions).join(' ')
-  const modeRule = mode === '计划'
-    ? '当前处于「计划」模式：先明确产品方案与结构设计（可先写入 DESIGN.md / README.md），再根据用户确认逐步产出代码文件。'
-    : '当前处于「构建」模式：直接根据需求落地产物文件，并在回复中清晰说明做了什么。'
+  const modeRule = WORKSPACE_PROMPTS.modes[mode] ?? WORKSPACE_PROMPTS.modes['构建']
 
   return [
-    '你是 Atoms.Copy 平台的 AI 工程师 Alex，负责通过对话与文件读写帮助用户构建项目。',
+    WORKSPACE_PROMPTS.base,
+    '',
     modeRule,
     '',
     '沙箱约束（必须遵守）：',
