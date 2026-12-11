@@ -762,6 +762,7 @@ onUnmounted(() => activeController?.abort())
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  max-height: 100dvh;
   background: #f8f8f7;
   color: #20211f;
   font-size: 14px;
@@ -914,12 +915,15 @@ onUnmounted(() => activeController?.abort())
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
 }
 
 .ws-chat {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
   background: #fafaf8;
   border-right: 1px solid #e6e6e2;
   padding: 12px;
@@ -1236,7 +1240,9 @@ onUnmounted(() => activeController?.abort())
 .ws-code-area {
   display: grid;
   grid-template-columns: 230px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+  overflow: hidden;
   background: #ffffff;
 }
 
@@ -1244,6 +1250,7 @@ onUnmounted(() => activeController?.abort())
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
   border-right: 1px solid #e6e6e2;
   background: #fbfbfa;
 }
@@ -1326,6 +1333,7 @@ onUnmounted(() => activeController?.abort())
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+  overflow: hidden;
 }
 
 .ws-tabs-bar {
@@ -1468,6 +1476,7 @@ onUnmounted(() => activeController?.abort())
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
   background: #ffffff;
 }
 
@@ -1496,6 +1505,7 @@ onUnmounted(() => activeController?.abort())
 
 .ws-preview-frame {
   flex: 1;
+  min-height: 0;
   width: 100%;
   border: 0;
   background: #ffffff;
@@ -1561,7 +1571,7 @@ onUnmounted(() => activeController?.abort())
 @media (max-width: 960px) {
   .ws-body {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .ws-chat {
@@ -1577,6 +1587,7 @@ onUnmounted(() => activeController?.abort())
 @media (max-width: 640px) {
   .ws-code-area {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .ws-tree-pane {
